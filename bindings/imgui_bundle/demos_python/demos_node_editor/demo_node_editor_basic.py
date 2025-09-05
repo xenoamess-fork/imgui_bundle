@@ -65,17 +65,19 @@ class NodeInfo:
     id: ed.NodeId
     inputs: List[ed.PinId]
     outputs: List[ed.PinId]
+    code: str
 
     def __init__(
             self,
             id: ed.NodeId,
             inputs: List[ed.PinId],
-            outputs: List[ed.PinId]
+            outputs: List[ed.PinId],
+            code: str
     ):
         self.id = id
         self.inputs = inputs
         self.outputs = outputs
-
+        self.code = code
 
 @dataclass
 class LinkInfo:
@@ -222,6 +224,8 @@ class DemoNodeEditor:
             editor.render("Code")
             imgui.pop_font()
 
+        imgui.same_line()
+
         if (imgui.button("Eval")):
             if hasattr(self, "text"):
                 try:
@@ -230,14 +234,14 @@ class DemoNodeEditor:
                 except Exception as e:
                     print("eval error: ", e)
 
+        imgui.same_line()
+
         if (imgui.button("Add Node")):
             print("fuck you")
 
-        ID.reset()
-        # io = imgui.get_io()
-        # imgui.text(f"FPS: {io.framerate}FPS")
-
-        imgui.separator()
+        imgui.same_line()
+        io = imgui.get_io()
+        imgui.text(f"FPS: {io.framerate}FPS")
 
         # Start interaction with editor.
         ed.begin("My Editor", imgui.ImVec2(0.0, 0.0))
@@ -245,84 +249,57 @@ class DemoNodeEditor:
         #######################################################################
         # 1) Commit known data to editor
         #######################################################################
-        # Submit Node A
-        node_a_id = ed.NodeId(ID.next_id())
-        node_a_input_pin_id = ed.PinId(ID.next_id())
-        node_a_output_pin_id = ed.PinId(ID.next_id())
 
         if self.is_first_frame:
-            ed.set_node_position(node_a_id, imgui.ImVec2(200, -300))
-
-        ed.begin_node(node_a_id)
-
-        @run_anon_block
-        def _fill_node_a():  # This function emulates an anonymous block and
-            imgui.text("Node A")  # will be evaluated right after its definition
-            ed.begin_pin(node_a_input_pin_id, ed.PinKind.input)
-            imgui.text("-> In")
-            ed.end_pin()
-            imgui.same_line()
-            ed.begin_pin(node_a_output_pin_id, ed.PinKind.output)
-            imgui.text("Out ->")
-            ed.end_pin()
-
-        ed.end_node()
-
-        # Submit Node B
-        node_b_id = ed.NodeId(ID.next_id())
-        node_b_input_pin_id1 = ed.PinId(ID.next_id())
-        node_b_input_pin_id2 = ed.PinId(ID.next_id())
-        node_b_output_pin_id = ed.PinId(ID.next_id())
-
-        if self.is_first_frame:
-            ed.set_node_position(node_b_id, imgui.ImVec2(210, 60))
             self.nodes.append(
                 NodeInfo(
-                    node_a_id,
-                    [node_a_input_pin_id],
-                    [node_a_output_pin_id]
+                    ed.NodeId(ID.next_id()),
+                    [ed.PinId(ID.next_id())],
+                    [ed.PinId(ID.next_id())],
+                    ""
                 )
             )
             self.nodes.append(
                 NodeInfo(
-                    node_b_id,
+                    ed.NodeId(ID.next_id()),
                     [
-                        node_b_input_pin_id1,
-                        node_b_input_pin_id2
+                        ed.PinId(ID.next_id()),
+                        ed.PinId(ID.next_id()),
                     ],
-                    [node_b_output_pin_id]
+                    [ed.PinId(ID.next_id())],
+                    ""
                 )
             )
-        ed.begin_node(node_b_id)
 
-        @run_anon_block
-        def _fill_node_b():  # This function emulates an anonymous block and
-            imgui.text("Node B")  # will be evaluated right after its definition
-            ImGuiEx.begin_column()
-            ed.begin_pin(node_b_input_pin_id1, ed.PinKind.input)
-            imgui.text("-> In1")
-            ed.end_pin()
-            ed.begin_pin(node_b_input_pin_id2, ed.PinKind.input)
-            imgui.text("-> In2")
-            ed.end_pin()
+        for node in self.nodes:
+            # Submit Node
+            ed.begin_node(node.id) # This function emulates an anonymous block and
+            imgui.text("Node " + str(node.id.id()))  # will be evaluated right after its definition
+            imgui.begin_group()
+            for index, pin in enumerate(node.inputs):
+                ed.begin_pin(pin, ed.PinKind.input)
+                imgui.text("-> In" + str(index))
+                ed.end_pin()
+            imgui.end_group()
+            imgui.same_line()
+            imgui.begin_group()
 
-            ImGuiEx.next_column()
-
-            if not hasattr(self, "text"):
-                self.text = "Hello, world!"
-            _, self.text = imgui.input_text_multiline(
-                label="",
-                str=self.text,
-                size=(300, 300)
+            _, node.code = imgui.input_text_multiline(
+                label="##Node " + str(node.id.id()) +  " Code",
+                str=node.code,
+                size=(300, 300),
+                flags=262144
             )
 
-            ImGuiEx.next_column()
-            ed.begin_pin(node_b_output_pin_id, ed.PinKind.output)
-            imgui.text("Out ->")
-            ed.end_pin()
-            ImGuiEx.end_column()
-
-        ed.end_node()
+            imgui.end_group()
+            imgui.same_line()
+            imgui.begin_group()
+            for index, pin in enumerate(node.outputs):
+                ed.begin_pin(pin, ed.PinKind.output)
+                imgui.text("Out" + str(index) + " ->")
+                ed.end_pin()
+            imgui.end_group()
+            ed.end_node()
 
         # Submit Links
         for linkInfo in self.links:
