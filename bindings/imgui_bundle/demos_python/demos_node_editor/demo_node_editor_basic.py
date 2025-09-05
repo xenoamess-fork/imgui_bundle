@@ -5,12 +5,13 @@ from typing import List
 from dataclasses import dataclass
 from imgui_bundle import (
     imgui,
-    imgui_node_editor as ed,
+    imgui_node_editor as ed, ImVec2Like,
 )
 from imgui_bundle.immapp import static, run_anon_block
+from imgui_bundle import imgui_color_text_edit, imgui_md
+TextEditor = imgui_color_text_edit.TextEditor
 
 import os
-
 # Fallback for __file__ in Pyodide
 if '__file__' not in globals():
     __file__ = os.getcwd() + '/script.py'
@@ -52,6 +53,11 @@ class ImGuiEx:
     def end_column():
         imgui.end_group()
 
+@dataclass
+class NodeInfo:
+    id: ed.NodeId
+    input_id: ed.PinId
+    output_id: ed.PinId
 
 @dataclass
 class LinkInfo:
@@ -59,6 +65,13 @@ class LinkInfo:
     input_id: ed.PinId
     output_id: ed.PinId
 
+def _prepare_text_editor():
+    with open(__file__, encoding="utf8") as f:
+        this_file_code = f.read()
+    editor = TextEditor()
+    editor.set_text(this_file_code)
+    editor.set_language_definition(TextEditor.LanguageDefinitionId.python)
+    return editor
 
 class DemoNodeEditor:
     # Struct to hold basic information about connection between
@@ -78,6 +91,51 @@ class DemoNodeEditor:
         self.links = []
 
     def on_frame(self):
+        statics = self.on_frame
+        if (imgui.button("Show Text Editor")):
+            print("fuck you")
+
+            if not hasattr(self, "editor"):
+                self.editor = _prepare_text_editor()
+            editor = self.editor
+
+            imgui_md.render(
+                """
+        # ImGuiColorTextEdit
+        [ImGuiColorTextEdit](https://github.com/BalazsJako/ImGuiColorTextEdit)  is a colorizing text editor for ImGui, able to colorize C, C++, hlsl, Sql, angel_script and lua code
+            """
+            )
+
+            def show_palette_buttons():
+                if imgui.small_button("Dark palette"):
+                    editor.set_palette(TextEditor.PaletteId.dark)
+                imgui.same_line()
+                if imgui.small_button("Light palette"):
+                    editor.set_palette(TextEditor.PaletteId.light)
+                imgui.same_line()
+                if imgui.small_button("Retro blue palette"):
+                    editor.set_palette(TextEditor.PaletteId.retro_blue)
+                imgui.same_line()
+                if imgui.small_button("Mariana palette"):
+                    editor.set_palette(TextEditor.PaletteId.mariana)
+
+            show_palette_buttons()
+            code_font = imgui_md.get_code_font()
+            imgui.push_font(code_font.font, code_font.size)
+            editor.render("Code")
+            imgui.pop_font()
+
+        if (imgui.button("Eval")):
+            if hasattr(self, "text"):
+                try:
+                    answer = eval(self.text)
+                    print("answer: ", answer)
+                except Exception as e:
+                    print("eval error: ", e)
+
+        if (imgui.button("Add Node")):
+            print("fuck you")
+
         ID.reset()
         # io = imgui.get_io()
         # imgui.text(f"FPS: {io.framerate}FPS")
@@ -134,6 +192,17 @@ class DemoNodeEditor:
             ed.begin_pin(node_b_input_pin_id2, ed.PinKind.input)
             imgui.text("-> In2")
             ed.end_pin()
+
+            ImGuiEx.next_column()
+
+            if not hasattr(self, "text"):
+                self.text = "Hello, world!"
+            _, self.text = imgui.input_text_multiline(
+                label = "",
+                str = self.text,
+                size=(300, 300)
+            )
+
             ImGuiEx.next_column()
             ed.begin_pin(node_b_output_pin_id, ed.PinKind.output)
             imgui.text("Out ->")
