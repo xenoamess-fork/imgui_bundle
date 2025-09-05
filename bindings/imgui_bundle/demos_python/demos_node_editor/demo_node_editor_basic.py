@@ -468,14 +468,15 @@ class DemoNodeEditor:
         return None
 
     def on_frame(self):
-        if (imgui.button("Node Edit")):
-            self.current_panel = DemoNodeEditorPanel.NODE_EDIT
-
-        imgui.same_line()
-
-        if (imgui.button("Execute")):
-            self.execute_panel.execute_graph = self.build_execute_graph()
-            self.current_panel = DemoNodeEditorPanel.EXECUTE
+        if imgui.begin_tab_bar("MyTabBar", 0):
+            if imgui.begin_tab_item("Node Edit")[0]:
+                self.current_panel = DemoNodeEditorPanel.NODE_EDIT
+                imgui.end_tab_item()
+            if imgui.begin_tab_item("Execute")[0]:
+                self.execute_panel.execute_graph = self.build_execute_graph()
+                self.current_panel = DemoNodeEditorPanel.EXECUTE
+                imgui.end_tab_item()
+            imgui.end_tab_bar()
 
         # imgui.same_line()
         #
